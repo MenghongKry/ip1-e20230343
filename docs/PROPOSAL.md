@@ -2,10 +2,10 @@
 
 | | |
 | --- | --- |
-| Student | Hong · `<STUDENT_ID>` · I4-GIC `<GROUP>` |
+| Student | Kry Menghong · `e20230343` · I4-GIC `A` |
 | Course | Internet Programming I · ITC · 2026–2027 · Mr. CHUN Thavorac |
 | Domain | Lab equipment booking (from the approved list) |
-| Repository | `ip1-<student-id>` |
+| Repository | `ip1-e20230343` |
 | Stack | Vue 3 + TypeScript · NestJS 11 · PostgreSQL + Prisma (Docker Compose) |
 | Date | 2026-11-15 |
 
@@ -42,7 +42,7 @@ Priority: **M** = must-have (MVP), **N** = nice-to-have.
 | US5 ★ | Lab staff | approve or reject pending requests, with a reason when rejecting | equipment is never promised twice and students know why a request failed | M |
 | US6 ★ | Lab staff | record pick-up and return (with the item's condition) and see an overdue list | I always know who has what, what is late, and what came back damaged | M |
 | US7 | Student | see my reservations and their status, and cancel one that is pending or approved | I can track my requests and free units I no longer need | M |
-| US8 | Lab staff | create, edit and retire equipment | the catalogue matches what is really in the lab | M |
+| US8 | Lab staff | create, edit and archive equipment | the catalogue matches what is really in the lab | M |
 | US9 | Admin | manage labs and user accounts (create staff, change roles, deactivate) | the right people have the right access | M |
 | US10 | Admin | see an activity log of important actions, filtered by user, action and date | I can find out who changed what and when | N |
 
@@ -94,7 +94,7 @@ Main CRUD entity: **Equipment**.
 | --- | --- | --- |
 | User | id, email (unique), name, studentId, passwordHash, role (`STUDENT`, `STAFF`, `ADMIN`), isActive, createdAt | has many Reservations |
 | Lab | id, name (unique), building, room | has many Equipment |
-| Equipment | id, labId, name, category, description, totalUnits, status (`ACTIVE`, `MAINTENANCE`, `RETIRED`), imageUrl (stretch) | belongs to Lab; has many ReservationItems |
+| Equipment | id, labId, name, category, description, totalUnits, status (`ACTIVE`, `MAINTENANCE`, `ARCHIVED`), imageUrl (stretch) | belongs to Lab; has many ReservationItems |
 | Reservation | id, studentId, startAt, endAt, purpose, status (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `CHECKED_OUT`, `RETURNED`), rejectReason, pickedUpAt, returnedAt, returnCondition, returnNote | belongs to User; has many ReservationItems |
 | ReservationItem | id, reservationId, equipmentId, quantity | belongs to Reservation and to Equipment |
 

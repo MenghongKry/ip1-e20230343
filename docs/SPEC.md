@@ -42,7 +42,7 @@ Each requirement is a user story. Its acceptance criteria are in section 8 under
 | --- | --- | --- | --- | --- |
 | FR1 | Guest, Student, Staff | Browse and search equipment, 12 per page, filtered by lab, category and availability | M | US1 |
 | FR2 | Guest | Register and log in, so I can reserve equipment | M | US2 |
-| FR3 | Staff, Admin | Create and edit equipment, and retire equipment that is no longer lent out (broken, lost or replaced) | M | US8 |
+| FR3 | Staff, Admin | Create and edit equipment, and archive equipment that is no longer lent out (broken, lost or replaced) | M | US8 |
 | FR4 | Guest, Student | See how many units of an item are free for a chosen time window | M | US3 |
 | FR5 ★ | Student | Request a reservation of 1–5 units of one or more items for a time window, with a purpose | M | US4 |
 | FR6 | Student | Cancel my reservation while it is pending or approved | M | US7 |
@@ -109,7 +109,7 @@ The **activity log (FR13)** was cut from the MVP. It is useful for accountabilit
 | `auth` | Register, login, JWT strategy, `JwtAuthGuard`, `RolesGuard` |
 | `users` | User list and search, create staff, change role, deactivate (admin); never returns `passwordHash` |
 | `labs` | Lab CRUD (admin) |
-| `equipment` | Equipment CRUD, retire, search and pagination, availability for a time window; photo upload (stretch, FR14) |
+| `equipment` | Equipment CRUD, archive, search and pagination, availability for a time window; photo upload (stretch, FR14) |
 | `reservations` | Create, cancel, approve, reject, pick up, return; own list and staff list; overdue |
 | `audit` *(nice-to-have, FR13)* | `AuditService.log(actor, action, entity, details)` called by the other services; `GET /audit-logs` for admins |
 | `prisma` | `PrismaService` shared by all modules |
@@ -148,7 +148,7 @@ Nice-to-have: `/admin/logs` (FR13); the photo upload (FR14) goes on the existing
 | --- | --- | --- |
 | User | id, email (unique), name, studentId (nullable), passwordHash, role (`STUDENT`, `STAFF`, `ADMIN`), isActive, lastLoginAt (nullable), deletedAt (nullable, soft delete), createdAt, updatedAt | has many Reservations; many AuditLogs as actor (if FR13 is built) |
 | Lab | id, name (unique), building, room | has many Equipment |
-| Equipment | id, labId, name, category, description, totalUnits, status (`ACTIVE`, `MAINTENANCE`, `RETIRED`), imageUrl (nullable, stretch FR14), createdAt, updatedAt | belongs to Lab; has many ReservationItems |
+| Equipment | id, labId, name, category, description, totalUnits, status (`ACTIVE`, `MAINTENANCE`, `ARCHIVED`), imageUrl (nullable, stretch FR14), createdAt, updatedAt | belongs to Lab; has many ReservationItems |
 | Reservation | id, studentId, startAt, endAt, purpose, status (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `CHECKED_OUT`, `RETURNED`), rejectReason, pickedUpAt, returnedAt, returnCondition (`OK`, `DAMAGED`), returnNote, createdAt | belongs to User; has many ReservationItems |
 | ReservationItem | id, reservationId, equipmentId, quantity | belongs to Reservation and Equipment |
 | AuditLog *(nice-to-have, FR13)* | id, actorId (nullable), action, entityType (`USER`, `LAB`, `EQUIPMENT`, `RESERVATION`), entityId, details (JSON, e.g. old and new status), createdAt | belongs to User (actor) |
@@ -171,10 +171,10 @@ A CHECKED_OUT reservation whose `endAt` has passed is shown as **Overdue** (comp
 
 **Rules**
 - Units in use for a window = sum of `quantity` from APPROVED or CHECKED_OUT reservations whose window overlaps it (`startAt < otherEnd AND endAt > otherStart`).
-- Free units = `totalUnits` − units in use. Equipment in MAINTENANCE or RETIRED has 0 free units.
+- Free units = `totalUnits` − units in use. Equipment in MAINTENANCE or ARCHIVED has 0 free units.
 - A window starts at least 1 hour from now, ends after it starts, and lasts at most 7 days.
 - A student can have at most 3 active reservations (PENDING, APPROVED or CHECKED_OUT).
-- Equipment that appears in any reservation cannot be deleted, only retired. Retired = no longer lent out (broken beyond repair, lost or replaced): it is hidden from the catalogue and cannot be reserved, but stays in the database so past reservations keep their history.
+- Equipment that appears in any reservation cannot be deleted, only archived. Archived = no longer lent out (broken beyond repair, lost or replaced): it is hidden from the catalogue and cannot be reserved, but stays in the database so past reservations keep their history.
 - A return marked DAMAGED moves that equipment to MAINTENANCE.
 - Reservations are never deleted (history).
 - **Deactivate vs delete.** `isActive = false` is a temporary block; the admin can reactivate. `deletedAt` set = the account is removed: hidden from user lists, cannot log in, cannot be reactivated from the UI, but its reservations (and log entries, if FR13 is built) stay. Users are never removed from the database.
@@ -188,10 +188,10 @@ A CHECKED_OUT reservation whose `endAt` has passed is shown as **Overdue** (comp
 | Auth | `LOGIN`, `LOGIN_FAILED` (actor empty, email in details) |
 | Users | `USER_CREATED`, `ROLE_CHANGED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `USER_DELETED` |
 | Labs | `LAB_CREATED`, `LAB_UPDATED`, `LAB_DELETED` |
-| Equipment | `EQUIPMENT_CREATED`, `EQUIPMENT_UPDATED`, `EQUIPMENT_RETIRED`, `EQUIPMENT_REACTIVATED` |
+| Equipment | `EQUIPMENT_CREATED`, `EQUIPMENT_UPDATED`, `EQUIPMENT_ARCHIVED`, `EQUIPMENT_REACTIVATED` |
 | Reservations | `RESERVATION_CREATED`, `_APPROVED`, `_REJECTED`, `_CANCELLED`, `_PICKED_UP`, `_RETURNED` |
 
-**Seed data** (`npx prisma db seed`): 1 admin, 2 staff, 4 students (one deactivated, one deleted), 3 labs, 20 equipment items (some in maintenance, one retired), reservations in every status including one overdue.
+**Seed data** (`npx prisma db seed`): 1 admin, 2 staff, 4 students (one deactivated, one deleted), 3 labs, 20 equipment items (some in maintenance, one archived), reservations in every status including one overdue.
 
 **Environments**: `backend/.env` (dev DB on port 5432), `backend/.env.test` (test DB on port 5433), both from `.env.example`. Migrations committed in `backend/prisma/migrations`.
 
@@ -239,7 +239,7 @@ Each story is marked **Done** or **Not done** at Check 7.
 - `/equipment` shows 12 items per page, sorted by name, with lab, category, total units and status.
 - Search matches name or category, case-insensitive; filters by lab and category combine with search.
 - Guests see the same list as students, without logging in.
-- Retired items are hidden from guests and students; items in maintenance show "Under maintenance" and cannot be reserved.
+- Archived items are hidden from guests and students; items in maintenance show "Under maintenance" and cannot be reserved.
 - A guest who clicks "Reserve" is sent to `/login` (with a link to register) and comes back to the reservation form after logging in.
 
 **FR2 · Register and log in** — Not done
@@ -250,10 +250,10 @@ Each story is marked **Done** or **Not done** at Check 7.
 - After login the user returns to the page they tried to open.
 
 **FR3 · Manage equipment** — Not done
-- Staff can retire an item; it disappears from the student catalogue but still shows in old reservations, and staff can reactivate it.
+- Staff can archive an item; it disappears from the student catalogue but still shows in old reservations, and staff can reactivate it.
 - Name 2–100 chars, category required, total units 1–100, lab must exist; otherwise 400 with field messages.
 - Total units cannot go below the units currently approved or checked out: 409 "N units are currently reserved".
-- Deleting equipment that has reservations returns 409 "Equipment has reservations; retire it instead".
+- Deleting equipment that has reservations returns 409 "Equipment has reservations; archive it instead".
 - A student calling any equipment write endpoint gets 403.
 
 **FR4 · Check availability** — Not done
