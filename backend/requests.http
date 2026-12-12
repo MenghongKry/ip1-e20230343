@@ -1,0 +1,63 @@
+### LoanlyLab API: one valid and one invalid request per endpoint.
+### Run with the VS Code "REST Client" extension while `npm run start:dev` is running.
+@api = http://localhost:3000
+
+### List the catalogue (archived items hidden)
+GET {{api}}/equipment
+
+### Filter and search
+GET {{api}}/equipment?labId=1&search=scope
+
+### Archived items (staff page)
+GET {{api}}/equipment?status=ARCHIVED
+
+### Invalid: unknown status -> 400
+GET {{api}}/equipment?status=BROKEN
+
+### One item
+GET {{api}}/equipment/1
+
+### Invalid: unknown id -> 404
+GET {{api}}/equipment/999
+
+### Create -> 201
+POST {{api}}/equipment
+Content-Type: application/json
+
+{
+  "labId": "3",
+  "name": "Gimbal Stabilizer",
+  "category": "Camera",
+  "totalUnits": 2,
+  "description": "3-axis gimbal for mirrorless cameras."
+}
+
+### Invalid create: short name, 0 units, unknown field -> 400
+POST {{api}}/equipment
+Content-Type: application/json
+
+{
+  "labId": "3",
+  "name": "G",
+  "category": "Camera",
+  "totalUnits": 0,
+  "price": 10
+}
+
+### Update only the status -> 200
+PATCH {{api}}/equipment/6
+Content-Type: application/json
+
+{ "status": "ACTIVE" }
+
+### Invalid update: totalUnits over 100 -> 400
+PATCH {{api}}/equipment/6
+Content-Type: application/json
+
+{ "totalUnits": 500 }
+
+### Delete -> 204
+DELETE {{api}}/equipment/16
+
+### Invalid delete: unknown id -> 404
+DELETE {{api}}/equipment/999
