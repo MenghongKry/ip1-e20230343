@@ -3,31 +3,31 @@
 Base URL: `http://localhost:3000`. All bodies are JSON. Errors use Nest's format:
 `{ "statusCode": 400, "message": ["..."], "error": "Bad Request" }`.
 
-Ids are strings (`"1"`, `"2"`… in memory, UUIDs once the data is in PostgreSQL). Times are ISO 8601 in UTC.
+Ids are whole numbers given out by the database (`1`, `2`, `3`…); an id in a URL that is not a whole number from 1 (`abc`, `0`, `1.5`) is 400. In a JSON body an id is a number (`"labId": 2`), not a string. Times are ISO 8601 in UTC.
 Every body is validated with a DTO; a field that is not listed below is refused with 400.
 The same shapes are in `frontend/src/types.ts` and `frontend/mock/db.json` (M1).
 
 ## Resources
 
-**User**: `id` (string), `email` (valid email, ≤ 100 chars, unique), `name` (2–50 chars),
+**User**: `id` (int), `email` (valid email, ≤ 100 chars, unique), `name` (2–50 chars),
 `studentId` (`e20` + 5–6 digits, e.g. `e20230343`; required on register, `null` for staff and admin),
 `role` (`STUDENT` | `STAFF` | `ADMIN`, set by the server), `isActive` (boolean, set by the server).
 `password` (8–72 chars) is write-only: it is never in a response.
 
-**Lab**: `id` (string), `name` (2–50 chars, unique), `building` (1–50 chars), `room` (1–20 chars).
+**Lab**: `id` (int), `name` (2–50 chars, unique), `building` (1–50 chars), `room` (1–20 chars).
 
-**Equipment**: `id` (string), `labId` (string, an existing lab), `name` (2–100 chars), `category` (1–50 chars),
+**Equipment**: `id` (int), `labId` (int, an existing lab), `name` (2–100 chars), `category` (1–50 chars),
 `description` (≤ 500 chars, optional, `""` if not sent), `totalUnits` (int 1–100),
 `status` (`ACTIVE` | `MAINTENANCE` | `ARCHIVED`, optional, `ACTIVE` if not sent).
 
-**Reservation**: `id` (string), `studentId` (string, set by the server from the logged-in user),
+**Reservation**: `id` (int), `studentId` (int, a users.id, set by the server from the logged-in user),
 `startAt` (ISO 8601, at least 1 hour from now), `endAt` (ISO 8601, after `startAt`, at most 7 days later),
 `purpose` (10–300 chars), `items` (1–10 ReservationItems, each equipment at most once),
 `status` (`PENDING` | `APPROVED` | `REJECTED` | `CANCELLED` | `CHECKED_OUT` | `RETURNED`, set by the server),
 `rejectReason` (5–200 chars or `null`), `createdAt`, `pickedUpAt`, `returnedAt` (ISO 8601, set by the server),
 `returnCondition` (`OK` | `DAMAGED`), `returnNote` (≤ 300 chars; required when `DAMAGED`).
 
-**ReservationItem**: `equipmentId` (string, an existing item that is ACTIVE), `quantity` (int 1–5).
+**ReservationItem**: `equipmentId` (int, an existing item that is ACTIVE), `quantity` (int 1–5).
 
 **Availability** (computed, not stored): `equipmentId`, `totalUnits`, `unitsInUse`, `freeUnits`.
 Units in use = sum of `quantity` in APPROVED or CHECKED_OUT reservations whose window overlaps.
@@ -42,7 +42,8 @@ A CHECKED_OUT reservation whose `endAt` has passed is overdue (computed, not sto
 
 Access: **Public** = no login. Otherwise a JWT is needed (`Authorization: Bearer <token>`):
 no token or a bad token is **401**, a logged-in user with the wrong role is **403**.
-Login is added in week 8; the roles are decided now and the routes are built so a guard can be added.
+Login is added in week 10; the roles are decided now and the routes are built so a guard can be added.
+Until then the client identifies itself with an `X-User-Id: <users.id>` header, e.g. `X-User-Id: 1` (400 if it is not an id; needed to create or cancel a reservation; makes `GET /reservations` show only a student's own).
 
 | Method | Path | Body | Success | Errors | Access |
 | --- | --- | --- | --- | --- | --- |
@@ -76,5 +77,5 @@ Login is added in week 8; the roles are decided now and the routes are built so 
 
 Route order: `/reservations/overdue` must be declared before `/reservations/:id`, or Nest reads `overdue` as an id.
 
-Not in this version (added later): authentication (week 8), pagination (`?page=&limit=`, week 11),
-`createdAt`/`updatedAt` on users, labs and equipment (with Prisma), activity log (FR13), equipment photo (FR14).
+Not in this version (added later): authentication and the `/auth` and `/users` routes (week 10), pagination (`?page=&limit=`, week 11),
+activity log (FR13), equipment photo (FR14).

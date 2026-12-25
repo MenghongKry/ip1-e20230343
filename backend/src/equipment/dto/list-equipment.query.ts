@@ -1,19 +1,24 @@
-import { IsIn, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { MAX_ID } from '../../common/parse-id.js';
 import {
   EQUIPMENT_STATUSES,
   type EquipmentStatus,
 } from '../equipment.entity.js';
 
-// GET /equipment?search=scope&labId=1&category=Measurement&status=ACTIVE
-// Query values always arrive as strings, so every field here is a string.
+// GET /equipment?search=scope&labId=2&category=Measurement&status=ACTIVE
 export class ListEquipmentQuery {
   @IsOptional()
   @IsString()
   search?: string;
 
+  // Everything in a query string is text: @Type turns "2" into 2 before @IsInt checks it.
   @IsOptional()
-  @IsString()
-  labId?: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_ID)
+  labId?: number;
 
   @IsOptional()
   @IsString()

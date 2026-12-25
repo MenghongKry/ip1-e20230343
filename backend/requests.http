@@ -1,12 +1,44 @@
 ### LoanlyLab API: one valid and one invalid request per endpoint.
 ### Run with the VS Code "REST Client" extension while `npm run start:dev` is running.
+### Ids are the numbers from prisma/seed-data.ts (users 1-5, labs 1-3, equipment 1-16).
 @api = http://localhost:3000
+@hong = 1
+@vibol = 3
+@mediaLab = 3
+@tripod = 14
+@arduino = 3
+@missing = 999
 
-### List the catalogue (archived items hidden)
+########## Labs
+
+### All labs, sorted by name
+GET {{api}}/labs
+
+### Invalid: not an id -> 400
+GET {{api}}/labs/abc
+
+### Create a lab
+POST {{api}}/labs
+Content-Type: application/json
+
+{ "name": "Robotics Lab", "building": "Building F", "room": "F-110" }
+
+### Invalid: the name exists -> 409
+POST {{api}}/labs
+Content-Type: application/json
+
+{ "name": "Media Lab", "building": "Building E", "room": "E-104" }
+
+### Invalid: still has equipment -> 409
+DELETE {{api}}/labs/{{mediaLab}}
+
+########## Equipment
+
+### The catalogue (archived items hidden)
 GET {{api}}/equipment
 
 ### Filter and search
-GET {{api}}/equipment?labId=1&search=scope
+GET {{api}}/equipment?labId={{mediaLab}}&search=camera
 
 ### Archived items (staff page)
 GET {{api}}/equipment?status=ARCHIVED
@@ -15,49 +47,90 @@ GET {{api}}/equipment?status=ARCHIVED
 GET {{api}}/equipment?status=BROKEN
 
 ### One item
-GET {{api}}/equipment/1
+GET {{api}}/equipment/{{tripod}}
 
 ### Invalid: unknown id -> 404
-GET {{api}}/equipment/999
+GET {{api}}/equipment/{{missing}}
 
-### Create -> 201
+### Free units in a window
+GET {{api}}/equipment/{{tripod}}/availability?startAt=2026-12-20T09:00:00Z&endAt=2026-12-20T12:00:00Z
+
+### Invalid: endAt before startAt -> 400
+GET {{api}}/equipment/{{tripod}}/availability?startAt=2026-12-20T12:00:00Z&endAt=2026-12-20T09:00:00Z
+
+### Create
 POST {{api}}/equipment
 Content-Type: application/json
 
-{
-  "labId": "3",
-  "name": "Gimbal Stabilizer",
-  "category": "Camera",
-  "totalUnits": 2,
-  "description": "3-axis gimbal for mirrorless cameras."
-}
+{ "labId": {{mediaLab}}, "name": "Gimbal", "category": "Camera", "totalUnits": 2 }
 
-### Invalid create: short name, 0 units, unknown field -> 400
+### Invalid: the lab does not exist -> 400
 POST {{api}}/equipment
 Content-Type: application/json
 
+{ "labId": {{missing}}, "name": "Gimbal", "category": "Camera", "totalUnits": 2 }
+
+### Update some fields
+PATCH {{api}}/equipment/{{tripod}}
+Content-Type: application/json
+
+{ "totalUnits": 8 }
+
+### Invalid: has reservations, archive it instead -> 409
+DELETE {{api}}/equipment/{{tripod}}
+
+########## Reservations (X-User-Id stands in for login until week 10)
+
+### My reservations (as a student)
+GET {{api}}/reservations
+X-User-Id: {{hong}}
+
+### All pending (staff)
+GET {{api}}/reservations?status=PENDING
+
+### Overdue (staff)
+GET {{api}}/reservations/overdue
+
+### Create (change the dates so startAt is at least 1 hour from now)
+# @name created
+POST {{api}}/reservations
+Content-Type: application/json
+X-User-Id: {{vibol}}
+
 {
-  "labId": "3",
-  "name": "G",
-  "category": "Camera",
-  "totalUnits": 0,
-  "price": 10
+  "startAt": "2026-12-20T09:00:00Z",
+  "endAt": "2026-12-20T12:00:00Z",
+  "purpose": "IoT lab practice for the embedded systems course.",
+  "items": [{ "equipmentId": {{arduino}}, "quantity": 2 }]
 }
 
-### Update only the status -> 200
-PATCH {{api}}/equipment/6
+### Invalid: no user -> 401
+POST {{api}}/reservations
 Content-Type: application/json
 
-{ "status": "ACTIVE" }
+{ "startAt": "2026-12-20T09:00:00Z", "endAt": "2026-12-20T12:00:00Z", "purpose": "No user header here.", "items": [{ "equipmentId": {{arduino}}, "quantity": 1 }] }
 
-### Invalid update: totalUnits over 100 -> 400
-PATCH {{api}}/equipment/6
+### Approve the one just created (staff)
+POST {{api}}/reservations/{{created.response.body.id}}/approve
+
+### Invalid: approve twice -> 409
+POST {{api}}/reservations/{{created.response.body.id}}/approve
+
+### Invalid: pick-up more than 30 minutes before startAt -> 409
+POST {{api}}/reservations/{{created.response.body.id}}/pickup
+
+### Cancel (as its student)
+POST {{api}}/reservations/{{created.response.body.id}}/cancel
+X-User-Id: {{vibol}}
+
+### Invalid: reject without a long enough reason -> 400
+POST {{api}}/reservations/{{created.response.body.id}}/reject
 Content-Type: application/json
 
-{ "totalUnits": 500 }
+{ "rejectReason": "no" }
 
-### Delete -> 204
-DELETE {{api}}/equipment/16
+### Invalid: return DAMAGED without a note -> 400
+POST {{api}}/reservations/{{created.response.body.id}}/return
+Content-Type: application/json
 
-### Invalid delete: unknown id -> 404
-DELETE {{api}}/equipment/999
+{ "returnCondition": "DAMAGED" }

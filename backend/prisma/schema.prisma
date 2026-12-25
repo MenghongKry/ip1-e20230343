@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  STAFF
+  ADMIN
+}
+
+enum EquipmentStatus {
+  ACTIVE
+  MAINTENANCE
+  ARCHIVED
+}
+
+enum ReservationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  CHECKED_OUT
+  RETURNED
+}
+
+enum ReturnCondition {
+  OK
+  DAMAGED
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique @db.VarChar(100)
+  passwordHash String
+  name         String    @db.VarChar(50)
+  studentId    String?   @unique @db.VarChar(12)
+  role         Role      @default(STUDENT)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  reservations Reservation[]
+}
+
+model Lab {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(50)
+  building  String   @db.VarChar(50)
+  room      String   @db.VarChar(20)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  equipment Equipment[]
+}
+
+model Equipment {
+  id          Int             @id @default(autoincrement())
+  name        String          @db.VarChar(100)
+  category    String          @db.VarChar(50)
+  description String          @default("") @db.VarChar(500)
+  totalUnits  Int
+  status      EquipmentStatus @default(ACTIVE)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  lab   Lab               @relation(fields: [labId], references: [id], onDelete: Restrict)
+  labId Int
+  items ReservationItem[]
+
+  @@index([labId])
+  @@index([status])
+}
+
+model Reservation {
+  id              Int               @id @default(autoincrement())
+  startAt         DateTime
+  endAt           DateTime
+  purpose         String            @db.VarChar(300)
+  status          ReservationStatus @default(PENDING)
+  rejectReason    String?           @db.VarChar(200)
+  pickedUpAt      DateTime?
+  returnedAt      DateTime?
+  returnCondition ReturnCondition?
+  returnNote      String?           @db.VarChar(300)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  student   User              @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  studentId Int
+  items     ReservationItem[]
+
+  // "My reservations" and the max-3-active rule
+  @@index([studentId, status])
+  // availability (overlapping APPROVED / CHECKED_OUT windows) and the overdue list
+  @@index([status, startAt, endAt])
+}
+
+model ReservationItem {
+  id            Int         @id @default(autoincrement())
+  quantity      Int
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  reservationId Int
+  equipment     Equipment   @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  equipmentId   Int
+
+  @@unique([reservationId, equipmentId])
+  @@index([equipmentId])
+}

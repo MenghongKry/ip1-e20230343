@@ -1,7 +1,6 @@
 import {
   IsIn,
   IsInt,
-  IsNotEmpty,
   IsOptional,
   IsString,
   Length,
@@ -10,6 +9,7 @@ import {
   Min,
 } from 'class-validator';
 import { Trim } from '../../common/trim.js';
+import { MAX_ID } from '../../common/parse-id.js';
 import {
   EQUIPMENT_STATUSES,
   type EquipmentStatus,
@@ -19,9 +19,10 @@ import {
 // `id` is not here: the server decides it, so a client cannot set it
 // (sending it is a 400 because of forbidNonWhitelisted).
 export class CreateEquipmentDto {
-  @IsString()
-  @IsNotEmpty()
-  labId: string;
+  @IsInt() // a number like 2, not "2"
+  @Min(1)
+  @Max(MAX_ID)
+  labId: number;
 
   @Trim()
   @IsString()

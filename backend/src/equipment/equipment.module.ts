@@ -5,6 +5,6 @@ import { EquipmentService } from './equipment.service.js';
 @Module({
   controllers: [EquipmentController],
   providers: [EquipmentService],
-  exports: [EquipmentService], // the reservations module will need it (free units, names)
+  exports: [EquipmentService],
 })
 export class EquipmentModule {}
