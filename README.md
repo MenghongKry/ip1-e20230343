@@ -32,8 +32,20 @@ Roles: Guest, Student, Lab staff, Admin.
 
 ## Docs
 
-- Specification: [docs/SPEC.md](docs/SPEC.md)
+- Specification: [docs/SPEC.md](docs/SPEC.md) (Word copy: [docs/LoanlyLab_SPEC.docx](docs/LoanlyLab_SPEC.docx))
+- Proposal: [docs/PROPOSAL.md](docs/PROPOSAL.md)
+- M1 frontend prototype: [docs/M1-frontend-prototype.md](docs/M1-frontend-prototype.md) · wireframes in [docs/wireframes/](docs/wireframes/) · screenshots in [docs/screenshots/](docs/screenshots/)
 
 ## Getting started
 
-_Setup steps will be added once the frontend and backend are scaffolded._
+Frontend prototype (mock API, no backend yet). Needs Node 22.18+ or 24.12+.
+
+```bash
+cd frontend
+npm install
+cp .env.example .env
+npm run mock   # terminal 1: json-server on :3001
+npm run dev    # terminal 2: http://localhost:5173
+```
+
+Details and demo accounts: [frontend/README.md](frontend/README.md). Backend setup will be added at Check 3.

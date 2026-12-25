@@ -1,0 +1,18 @@
+# PostgreSQL for LoanlyLab: docker compose up -d
+# Host port 5433 (not 5432) so it can run next to the Campus Events TP database.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: loanlylab
+      POSTGRES_PASSWORD: loanlylab
+      POSTGRES_DB: loanlylab
+    ports:
+      - '5433:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Runs once, on the first start: creates loanlylab_test for the e2e tests.
+      - ./docker/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+
+volumes:
+  pgdata:
